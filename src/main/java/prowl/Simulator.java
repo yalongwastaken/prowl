@@ -2,7 +2,7 @@
  * @file Simulator.java
  * @brief Entry point for the Prowl simulation.
  *        Parses CLI arguments, initializes the city, and runs the
- *        simulation loop — printing each round for the Plotter
+ *        simulation loop — printing each round
  *        and optionally pausing each round in DEBUG mode.
  *
  * Usage:
@@ -48,12 +48,12 @@ public class Simulator {
         while (count < rounds) {
             count++;
 
-            // print current state for Plotter
+            // print each creature alive at the end of the round, then the round's end
             for (Creature creature : city.playRound()) {
-                GridPoint position = creature.getPosition();
-                System.out.println(position.column() + " " + position.row() + " " + colorLetter(creature.getDisplayKind()));
+                OutputLine creatureLine = new OutputLine.CreatureLine(creature.getDisplayKind(), creature.getPosition());
+                System.out.println(creatureLine.formatAsText());
             }
-            System.out.println("done " + count);
+            System.out.println(new OutputLine.RoundEndLine(count).formatAsText());
             System.out.flush();
 
             // pause each round in debug mode
@@ -66,14 +66,5 @@ public class Simulator {
                 }
             }
         }
-    }
-
-    // the Plotter's color letter for each kind of creature
-    private static char colorLetter(CreatureKind kind) {
-        return switch (kind) {
-            case MOUSE       -> 'b';
-            case CAT         -> 'y';
-            case CHASING_CAT -> 'c';
-        };
     }
 }
