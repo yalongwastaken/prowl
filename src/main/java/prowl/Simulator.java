@@ -1,70 +1,125 @@
-/**
- * @file Simulator.java
- * @brief Entry point for the Prowl simulation.
- *        Parses CLI arguments, initializes the city, and runs the
- *        simulation loop — printing each round
- *        and optionally pausing each round in DEBUG mode.
- *
- * Usage:
- *   java -cp work prowl.Simulator <numMice> <numCats> <rounds> [randSeed] [--DEBUG]
- */
 package prowl;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.util.List;
 import java.util.Random;
 
-public class Simulator {
+/**
+ * Plays the simulation and prints every round to standard output as {@link OutputLine}s. A run is
+ * decided by its seed, which defaults to {@link #DEFAULT_SEED}, so the same arguments always print
+ * the same run. {@code --help} prints {@link #HELP_TEXT} to standard output. An argument that is
+ * missing, extra, or not a whole number, or a negative count, prints the problem and the usage to
+ * standard error and exits with {@link #USAGE_ERROR_STATUS}.
+ */
+public final class Simulator {
 
-    // default random seed
-    private static final int DEFAULT_SEED = 100;
+  private static final long DEFAULT_SEED = 100;
+  private static final int USAGE_ERROR_STATUS = 2;
+  private static final String HELP_OPTION = "--help";
+  private static final String USAGE_LINE =
+      "Usage: java -cp target/classes prowl.Simulator MICE CATS ROUNDS [SEED]";
+  private static final String HELP_TEXT =
+      USAGE_LINE
+          + "\n"
+          + """
+          Play a predator/prey simulation and print every round as text.
 
-    // usage string
-    private static final String USAGE =
-        "java -cp work prowl.Simulator <numMice> <numCats> <rounds> [randSeed] [--DEBUG]";
+            MICE    how many mice the city starts with
+            CATS    how many cats the city starts with
+            ROUNDS  how many rounds to play
+            SEED    the whole number that decides the run (default: %d)
 
-    public static void main(String[] args) {
-        // validate arguments
-        if (args.length < 3) {
-            System.out.println("ERROR: missing arguments");
-            System.out.println(USAGE);
-            System.exit(1);
-        }
+          Each round prints one line per creature alive at its end, such as
+          "%s" or "%s", and then "%s".
 
-        // parse required arguments
-        int numMice      = Integer.parseInt(args[0]);
-        int numCats      = Integer.parseInt(args[1]);
-        int rounds       = Integer.parseInt(args[2]);
+          Exit status: 0 on success, %d when an argument is missing or invalid.
 
-        // parse optional arguments
-        Random  rand  = new Random(args.length > 3 ? Integer.parseInt(args[3]) : DEFAULT_SEED);
-        boolean debug = args.length > 4 && args[4].equals("--DEBUG");
+          Example: java -cp target/classes prowl.Simulator 10 3 500 42
+          """
+              .formatted(
+                  DEFAULT_SEED,
+                  new OutputLine.CreatureLine(CreatureKind.MOUSE, new GridPoint(62, 58))
+                      .formatAsText(),
+                  new OutputLine.CreatureLine(CreatureKind.CHASING_CAT, new GridPoint(43, 27))
+                      .formatAsText(),
+                  new OutputLine.RoundEndLine(1).formatAsText(),
+                  USAGE_ERROR_STATUS);
 
-        // initialize city
-        City city  = new City(numMice, numCats, rand);
-        int  count = 0;
+  private Simulator() {}
 
-        // simulation loop
-        while (count < rounds) {
-            count++;
-
-            // print each creature alive at the end of the round, then the round's end
-            for (Creature creature : city.playRound()) {
-                OutputLine creatureLine = new OutputLine.CreatureLine(creature.getDisplayKind(), creature.getPosition());
-                System.out.println(creatureLine.formatAsText());
-            }
-            System.out.println(new OutputLine.RoundEndLine(count).formatAsText());
-            System.out.flush();
-
-            // pause each round in debug mode
-            if (debug) {
-                System.err.print("Enter anything to continue: ");
-                try {
-                    new BufferedReader(new InputStreamReader(System.in)).readLine();
-                } catch (Exception e) {
-                    System.exit(1);
-                }
-            }
-        }
+  public static void main(String[] arguments) {
+    if (List.of(arguments).contains(HELP_OPTION)) {
+      System.out.print(HELP_TEXT);
+      return;
     }
+    RunSettings runSettings;
+    try {
+      runSettings = RunSettings.parseArguments(arguments);
+    } catch (IllegalArgumentException argumentProblem) {
+      System.err.println("error: " + argumentProblem.getMessage());
+      System.err.println(USAGE_LINE);
+      System.err.println("Run with " + HELP_OPTION + " for more information.");
+      System.exit(USAGE_ERROR_STATUS);
+      return;
+    }
+    printRun(runSettings);
+  }
+
+  private static void printRun(RunSettings runSettings) {
+    City simulatedCity =
+        new City(
+            runSettings.startingMice(), runSettings.startingCats(), new Random(runSettings.seed()));
+    for (int roundNumber = 1; roundNumber <= runSettings.roundsToPlay(); roundNumber++) {
+      for (Creature survivingCreature : simulatedCity.playRound()) {
+        OutputLine creatureLine =
+            new OutputLine.CreatureLine(
+                survivingCreature.getDisplayKind(), survivingCreature.getPosition());
+        System.out.println(creatureLine.formatAsText());
+      }
+      System.out.println(new OutputLine.RoundEndLine(roundNumber).formatAsText());
+      System.out.flush();
+    }
+  }
+
+  /** What one run plays: the starting counts, how many rounds, and the seed that decides it. */
+  private record RunSettings(int startingMice, int startingCats, int roundsToPlay, long seed) {
+
+    /**
+     * Returns the settings {@code arguments} give.
+     *
+     * @throws IllegalArgumentException naming the argument that is missing, extra, or invalid
+     */
+    static RunSettings parseArguments(String[] arguments) {
+      if (arguments.length < 3 || arguments.length > 4) {
+        throw new IllegalArgumentException("expected 3 or 4 arguments, got " + arguments.length);
+      }
+      int startingMice = parseCount(arguments[0], "MICE");
+      int startingCats = parseCount(arguments[1], "CATS");
+      int roundsToPlay = parseCount(arguments[2], "ROUNDS");
+      long chosenSeed = arguments.length == 4 ? parseSeed(arguments[3]) : DEFAULT_SEED;
+      return new RunSettings(startingMice, startingCats, roundsToPlay, chosenSeed);
+    }
+
+    private static int parseCount(String countText, String countName) {
+      int parsedCount;
+      try {
+        parsedCount = Integer.parseInt(countText);
+      } catch (NumberFormatException notANumber) {
+        throw new IllegalArgumentException(
+            countName + " must be a whole number, not \"" + countText + "\"", notANumber);
+      }
+      if (parsedCount < 0) {
+        throw new IllegalArgumentException(countName + " must be 0 or more, not " + parsedCount);
+      }
+      return parsedCount;
+    }
+
+    private static long parseSeed(String seedText) {
+      try {
+        return Long.parseLong(seedText);
+      } catch (NumberFormatException notANumber) {
+        throw new IllegalArgumentException(
+            "SEED must be a whole number, not \"" + seedText + "\"", notANumber);
+      }
+    }
+  }
 }
