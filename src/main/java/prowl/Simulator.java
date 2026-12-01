@@ -6,7 +6,7 @@
  *        and optionally pausing each round in DEBUG mode.
  *
  * Usage:
- *   java -cp work prowl.Simulator <numMice> <numCats> <numZombieCats> <rounds> [randSeed] [--DEBUG]
+ *   java -cp work prowl.Simulator <numMice> <numCats> <rounds> [randSeed] [--DEBUG]
  */
 package prowl;
 
@@ -25,11 +25,11 @@ public class Simulator {
 
     // usage string
     private static final String USAGE =
-        "java -cp work prowl.Simulator <numMice> <numCats> <numZombieCats> <rounds> [randSeed] [--DEBUG]";
+        "java -cp work prowl.Simulator <numMice> <numCats> <rounds> [randSeed] [--DEBUG]";
 
     public static void main(String[] args) {
         // validate arguments
-        if (args.length < 4) {
+        if (args.length < 3) {
             System.out.println("ERROR: missing arguments");
             System.out.println(USAGE);
             System.exit(1);
@@ -38,15 +38,14 @@ public class Simulator {
         // parse required arguments
         int numMice      = Integer.parseInt(args[0]);
         int numCats      = Integer.parseInt(args[1]);
-        int numZombieCats = Integer.parseInt(args[2]);
-        int rounds       = Integer.parseInt(args[3]);
+        int rounds       = Integer.parseInt(args[2]);
 
         // parse optional arguments
-        Random  rand  = new Random(args.length > 4 ? Integer.parseInt(args[4]) : DEFAULT_SEED);
-        boolean debug = args.length > 5 && args[5].equals("--DEBUG");
+        Random  rand  = new Random(args.length > 3 ? Integer.parseInt(args[3]) : DEFAULT_SEED);
+        boolean debug = args.length > 4 && args[4].equals("--DEBUG");
 
         // initialize city
-        City city  = new City(rand, numMice, numCats, numZombieCats);
+        City city  = new City(rand, numMice, numCats);
         int  count = 0;
 
         // simulation loop

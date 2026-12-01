@@ -37,7 +37,7 @@ public class City {
     private Random rand;
 
     // constructor
-    public City(Random rand, int numMice, int numCats, int numZombieCats) {
+    public City(Random rand, int numMice, int numCats) {
         this.rand           = rand;
         this.creatures      = new LinkedList<>();
         this.creaturesToAdd = new LinkedList<>();
@@ -45,7 +45,6 @@ public class City {
         // populate initial creatures
         for (int i = 0; i < numMice; i++) addMouse();
         for (int i = 0; i < numCats;  i++) addCat();
-        // for (int i = 0; i < numZombieCats; i++) addZombieCat();
 
         addNewCreatures();
     }
@@ -64,12 +63,6 @@ public class City {
     public void addCat() {
         creaturesToAdd.add(new Cat(rand.nextInt(HEIGHT), rand.nextInt(WIDTH), this, rand));
     }
-
-    /*
-    public void addZombieCat() {
-        creaturesToAdd.add(new ZombieCat(rand.nextInt(HEIGHT), rand.nextInt(WIDTH), this, rand));
-    }
-    */
 
     // flushes the spawn queue into the active creature list
     public void addNewCreatures() {
