@@ -6,9 +6,10 @@ import java.util.Random;
 /**
  * Plays the simulation and prints every round to standard output as {@link OutputLine}s. A run is
  * decided by its seed, which defaults to {@link #DEFAULT_SEED}, so the same arguments always print
- * the same run. {@code --help} prints {@link #HELP_TEXT} to standard output. An argument that is
- * missing, extra, or not a whole number, or a negative count, prints the problem and the usage to
- * standard error and exits with {@link #USAGE_ERROR_STATUS}.
+ * the same run. It stops quietly when whatever reads its output closes it, as {@code head} does,
+ * like other Unix tools. {@code --help} prints {@link #HELP_TEXT} to standard output. An argument
+ * that is missing, extra, or not a whole number, or a negative count, prints the problem and the
+ * usage to standard error and exits with {@link #USAGE_ERROR_STATUS}.
  */
 public final class Simulator {
 
@@ -76,7 +77,10 @@ public final class Simulator {
         System.out.println(creatureLine.formatAsText());
       }
       System.out.println(new OutputLine.RoundEndLine(roundNumber).formatAsText());
-      System.out.flush();
+      // checkError flushes the round and turns true once the reader has closed the pipe
+      if (System.out.checkError()) {
+        return;
+      }
     }
   }
 
