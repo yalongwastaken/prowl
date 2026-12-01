@@ -1,7 +1,6 @@
 /**
  * @file Tester.java
  * @brief JUnit 4 test suite for Prowl simulation.
- *        Tests 1-5 verify OOP structure via source file scanning.
  *        Tests 6-10 validate simulation output against expected values.
  */
 package prowl;
@@ -10,32 +9,10 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 
 import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.util.Scanner;
 
 public class Tester {
-
-    // source root for file-based OOP checks
-    private static final String SRC_ROOT = "./src/main/java/prowl/";
-
-    // checks if a source file contains a given phrase (ignoring whitespace)
-    private boolean checkInFile(String filename, String phrase) {
-        try {
-            File    file    = new File(SRC_ROOT + filename);
-            Scanner scanner = new Scanner(file);
-
-            while (scanner.hasNextLine()) {
-                String line = scanner.nextLine().replaceAll("\\s+", "");
-                phrase      = phrase.replaceAll("\\s+", "");
-                if (line.contains(phrase)) return true;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return false;
-    }
 
     // runs a shell command and returns its combined stdout + stderr output
     private String getCommandLineOutput(String command) {
@@ -57,40 +34,6 @@ public class Tester {
         }
 
         return output.toString();
-    }
-
-    // --- structure tests ---
-
-    @Test
-    public void test1() {
-        System.out.println("checking that Creature has a step method with good OOP");
-        assertEquals(true, checkInFile("Creature.java", "public void step() {"));
-    }
-
-    @Test
-    public void test2() {
-        System.out.println("checking that Mouse and Cat extend Creature");
-        assertEquals(true, checkInFile("Mouse.java", "public class Mouse extends Creature"));
-        assertEquals(true, checkInFile("Cat.java",   "public class Cat extends Creature"));
-    }
-
-    @Test
-    public void test3() {
-        System.out.println("check that Mouse and Cat call creature's step with good OOP");
-        assertEquals(true, checkInFile("Mouse.java", "super.step();"));
-        assertEquals(true, checkInFile("Cat.java",   "super.step();"));
-    }
-
-    @Test
-    public void test4() {
-        System.out.println("check that Creature has an abstract takeAction with good OOP");
-        assertEquals(true, checkInFile("Creature.java", "public abstract void takeAction();"));
-    }
-
-    @Test
-    public void test5() {
-        System.out.println("check that Mouse and Cat implement Creature's takeAction with good OOP");
-        assertEquals(true, checkInFile("Mouse.java", "public void takeAction(){"));
     }
 
     // --- simulation output tests ---

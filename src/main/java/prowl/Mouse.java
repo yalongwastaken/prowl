@@ -1,69 +1,50 @@
-/**
- * @file Mouse.java
- * @brief Mouse creature implementation for Prowl simulation.
- *        Moves one step per round with a 20% random turn chance,
- *        reproduces every 20 rounds, and dies after 22 rounds.
- */
 package prowl;
 
 import java.util.Random;
 
-public class Mouse extends Creature {
+/**
+ * A mouse. It wanders, turning at random now and then, gives birth to one mouse in its cell after
+ * {@link #ROUNDS_BEFORE_BIRTH} rounds, and dies of old age once it has lived {@link
+ * #LIFESPAN_ROUNDS}.
+ */
+final class Mouse extends Creature {
 
-    // constants
-    private static final int LIFESPAN        = 22;
-    private static final int REPRODUCE_CYCLE = 20;
-    private static final int RANDOM_TURN_ODDS = 2; // out of 10 → 20%
+  private static final int CELLS_PER_STEP = 1;
+  private static final int LIFESPAN_ROUNDS = 22;
+  private static final int ROUNDS_BEFORE_BIRTH = 20;
+  private static final int TURN_ODDS_FAVORABLE = 2;
+  private static final int TURN_ODDS_TOTAL = 10;
 
-    // state
-    private char type      = 'm';
-    private int  life      = LIFESPAN;
-    private int  reproduce = REPRODUCE_CYCLE;
+  private int roundsLeftToLive = LIFESPAN_ROUNDS;
+  private int roundsUntilBirth = ROUNDS_BEFORE_BIRTH;
 
-    // constructor
-    public Mouse(int x, int y, City city, Random rnd) {
-        super(x, y, city, rnd);
-        lab     = LAB_BLUE;
-        stepLen = 1;
+  Mouse(GridPoint startingPosition, Random seededRandom) {
+    super(startingPosition, CELLS_PER_STEP, seededRandom);
+  }
+
+  @Override
+  void takeStep(Random seededRandom) {
+    if (roundsLeftToLive == 0) {
+      markDead();
+      return;
     }
-
-    @Override
-    public void step() {
-        died();
-
-        if (!dead) {
-            // randomly change direction ~20% of the time
-            if (rand.nextInt(10) < RANDOM_TURN_ODDS) {
-                randomTurn();
-            }
-
-            super.step();
-        }
+    roundsLeftToLive--;
+    if (rollOdds(seededRandom, TURN_ODDS_FAVORABLE, TURN_ODDS_TOTAL)) {
+      turnRandomly(seededRandom);
     }
+    moveOneStep();
+  }
 
-    @Override
-    public void takeAction() {
-        reproduce();
+  @Override
+  void takeAction(City city) {
+    roundsUntilBirth--;
+    if (roundsUntilBirth == 0) {
+      city.queueMouseBirth(getPosition());
     }
+  }
 
-    // spawns a new mouse at current position every REPRODUCE_CYCLE rounds
-    private void reproduce() {
-        if (reproduce == 1) {
-            city.creaturesToAdd.add(new Mouse(this.getX(), this.getY(), city, rand));
-        }
-        reproduce--;
-    }
-
-    // decrements life counter and marks dead when it reaches zero
-    public void died() {
-        if (life == 0) {
-            dead = true;
-        } else {
-            life--;
-        }
-    }
-
-    public char getType() {
-        return type;
-    }
+  @Override
+  CreatureKind getDisplayKind() {
+    return CreatureKind.MOUSE;
+  }
 }

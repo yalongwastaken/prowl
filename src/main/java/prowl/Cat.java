@@ -1,110 +1,79 @@
-/**
- * @file Cat.java
- * @brief Cat creature implementation for Prowl simulation.
- *        Hunts the closest mouse by minimizing Manhattan distance,
- *        changes color when chasing, and dies if it goes too long without eating.
- */
 package prowl;
 
 import java.util.Random;
-import java.lang.Math;
 
-public class Cat extends Creature {
+/**
+ * A cat. It roams the grid, turning at random now and then. Each round it eats the nearest mouse if
+ * that mouse shares its cell, and chases the nearest mouse when it is closer than {@link
+ * #CHASE_RANGE_CELLS}. A meal lasts {@link #ROUNDS_A_MEAL_LASTS} rounds, and a cat that goes that
+ * long without one starves.
+ */
+final class Cat extends Creature {
 
-    // constants
-    private static final int INITIAL_HUNGER   = 50;
-    private static final int CHASE_RANGE      = 20;
-    private static final int RANDOM_TURN_ODDS = 5;
+  private static final int CELLS_PER_STEP = 2;
+  private static final int ROUNDS_A_MEAL_LASTS = 50;
+  private static final int CHASE_RANGE_CELLS = 20;
+  private static final int TURN_ODDS_FAVORABLE = 5;
+  private static final int TURN_ODDS_TOTAL = 100;
 
-    // state
-    private char type   = 'c';
-    private int  eaten  = INITIAL_HUNGER;
-    private int  closest = -1;
+  private int roundsUntilStarved = ROUNDS_A_MEAL_LASTS;
+  private boolean chasing;
 
-    // constructor
-    public Cat(int x, int y, City city, Random rnd) {
-        super(x, y, city, rnd);
-        lab     = LAB_YELLOW;
-        stepLen = 2;
+  Cat(GridPoint startingPosition, Random seededRandom) {
+    super(startingPosition, CELLS_PER_STEP, seededRandom);
+  }
+
+  /** Starves the cat if its last meal ran out; a starving cat still takes this last step. */
+  @Override
+  void takeStep(Random seededRandom) {
+    if (roundsUntilStarved == 0) {
+      markDead();
+    }
+    if (!isDead() && rollOdds(seededRandom, TURN_ODDS_FAVORABLE, TURN_ODDS_TOTAL)) {
+      turnRandomly(seededRandom);
+    }
+    moveOneStep();
+  }
+
+  /**
+   * Eats or chases the nearest mouse. The nearest may already be dead this round, of old age, and
+   * the cat still eats it.
+   */
+  @Override
+  void takeAction(City city) {
+    Mouse nearestMouse = city.findNearestMouse(getPosition()).orElse(null);
+    if (nearestMouse != null && nearestMouse.getPosition().equals(getPosition())) {
+      nearestMouse.markDead();
+      roundsUntilStarved = ROUNDS_A_MEAL_LASTS;
+    } else {
+      roundsUntilStarved--;
     }
 
-    @Override
-    public void step() {
-        died();
-
-        if (!dead) {
-            // randomly turn ~5% of the time
-            if (rand.nextInt(100) < RANDOM_TURN_ODDS) {
-                randomTurn();
-            }
-        }
-
-        super.step();
+    chasing =
+        nearestMouse != null
+            && nearestMouse.getPosition().measureDistanceTo(getPosition()) < CHASE_RANGE_CELLS;
+    if (chasing && !nearestMouse.isDead()) {
+      turnTo(chooseHeadingToward(nearestMouse.getPosition()));
     }
+  }
 
-    @Override
-    public void takeAction() {
-        // find closest mouse and attempt to eat it
-        closest = findClosest('m');
-        eat();
+  @Override
+  CreatureKind getDisplayKind() {
+    return chasing ? CreatureKind.CHASING_CAT : CreatureKind.CAT;
+  }
 
-        // chase if mouse is within range
-        if (closest != -1) {
-            Creature target = city.creatures.get(closest);
-            boolean inRange = target.getGridPoint().dist(this.getGridPoint()) < CHASE_RANGE;
-
-            if (inRange) {
-                lab = LAB_CYAN;
-                if (!target.isDead()) {
-                    this.setDir(chase());
-                }
-            } else {
-                lab = LAB_YELLOW;
-            }
-        } else {
-            lab = LAB_YELLOW;
-        }
+  /**
+   * Returns the heading that closes the larger of the row and column gaps to {@code
+   * targetPosition}, the column gap on a tie. The gaps are measured across the grid without
+   * wrapping, so a mouse just across an edge is chased the long way round.
+   */
+  private Direction chooseHeadingToward(GridPoint targetPosition) {
+    GridPoint catPosition = getPosition();
+    int columnGap = Math.abs(catPosition.column() - targetPosition.column());
+    int rowGap = Math.abs(catPosition.row() - targetPosition.row());
+    if (rowGap > columnGap) {
+      return targetPosition.row() > catPosition.row() ? Direction.SOUTH : Direction.NORTH;
     }
-
-    // returns the direction that minimizes distance to the closest mouse
-    private int chase() {
-        int currentx  = this.getX();
-        int currenty  = this.getY();
-        int chasingx  = city.creatures.get(closest).getX();
-        int chasingy  = city.creatures.get(closest).getY();
-
-        // prioritize the axis with greater distance
-        if (Math.abs(currenty - chasingy) > Math.abs(currentx - chasingx)) {
-            int ifnorth = getY() + stepLen * dirY[NORTH];
-            int ifsouth = getY() + stepLen * dirY[SOUTH];
-
-            return (Math.abs(ifnorth - chasingy) > Math.abs(ifsouth - chasingy)) ? SOUTH : NORTH;
-        } else {
-            int ifeast = getX() + stepLen * dirX[EAST];
-            int ifwest = getX() + stepLen * dirX[WEST];
-
-            return (Math.abs(ifeast - chasingx) > Math.abs(ifwest - chasingx)) ? WEST : EAST;
-        }
-    }
-
-    // eats the mouse at current position if one exists; resets hunger timer
-    private void eat() {
-        if (closest != -1 && city.creatures.get(closest).getGridPoint().equals(this.getGridPoint())) {
-            city.creatures.get(closest).eaten();
-            eaten = INITIAL_HUNGER;
-        } else {
-            eaten--;
-        }
-    }
-
-    // marks cat as dead if hunger reaches zero
-    public void died() {
-        if (eaten == 0) {
-            dead = true;
-        }
-    }
-
-    public char getType() {
-        return type;
-    }
+    return targetPosition.column() < catPosition.column() ? Direction.WEST : Direction.EAST;
+  }
 }

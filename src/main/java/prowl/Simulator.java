@@ -2,7 +2,7 @@
  * @file Simulator.java
  * @brief Entry point for the Prowl simulation.
  *        Parses CLI arguments, initializes the city, and runs the
- *        simulation loop — spawning new creatures at fixed intervals
+ *        simulation loop — printing each round for the Plotter
  *        and optionally pausing each round in DEBUG mode.
  *
  * Usage:
@@ -15,10 +15,6 @@ import java.io.InputStreamReader;
 import java.util.Random;
 
 public class Simulator {
-
-    // spawn intervals
-    private static final int MOUSE_SPAWN_INTERVAL = 100;
-    private static final int CAT_SPAWN_INTERVAL   = 25;
 
     // default random seed
     private static final int DEFAULT_SEED = 100;
@@ -45,18 +41,18 @@ public class Simulator {
         boolean debug = args.length > 4 && args[4].equals("--DEBUG");
 
         // initialize city
-        City city  = new City(rand, numMice, numCats);
+        City city  = new City(numMice, numCats, rand);
         int  count = 0;
 
         // simulation loop
         while (count < rounds) {
             count++;
 
-            // periodic spawning
-            if (count % MOUSE_SPAWN_INTERVAL == 0) city.addMouse();
-            if (count % CAT_SPAWN_INTERVAL   == 0) city.addCat();
-
-            city.simulate();
+            // print current state for Plotter
+            for (Creature creature : city.playRound()) {
+                GridPoint position = creature.getPosition();
+                System.out.println(position.column() + " " + position.row() + " " + colorLetter(creature.getDisplayKind()));
+            }
             System.out.println("done " + count);
             System.out.flush();
 
@@ -70,5 +66,14 @@ public class Simulator {
                 }
             }
         }
+    }
+
+    // the Plotter's color letter for each kind of creature
+    private static char colorLetter(CreatureKind kind) {
+        return switch (kind) {
+            case MOUSE       -> 'b';
+            case CAT         -> 'y';
+            case CHASING_CAT -> 'c';
+        };
     }
 }
