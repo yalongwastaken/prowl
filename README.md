@@ -38,7 +38,7 @@ which its `--help` lists.
 prowl/
 ├── src/
 │   ├── main/java/prowl/   # the simulation, the simulator, and the viewer
-│   └── test/java/prowl/   # tests of what each program prints and exits with
+│   └── test/java/prowl/   # tests of the rules and of what each program prints
 ├── .github/workflows/     # CI: mvn verify on the oldest supported JDK
 └── pom.xml
 ```

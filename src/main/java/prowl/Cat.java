@@ -10,8 +10,8 @@ import java.util.Random;
  */
 final class Cat extends Creature {
 
-  private static final int CELLS_PER_STEP = 2;
-  private static final int ROUNDS_A_MEAL_LASTS = 50;
+  static final int CELLS_PER_STEP = 2;
+  static final int ROUNDS_A_MEAL_LASTS = 50;
   private static final int CHASE_RANGE_CELLS = 20;
   private static final int TURN_ODDS_FAVORABLE = 5;
   private static final int TURN_ODDS_TOTAL = 100;

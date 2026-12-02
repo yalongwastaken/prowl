@@ -40,6 +40,14 @@ final class City {
   }
 
   /**
+   * Places {@code placedCreatures} where they stand, in that order, for a situation set by hand.
+   */
+  City(List<Creature> placedCreatures, Random seededRandom) {
+    this.seededRandom = seededRandom;
+    creatures.addAll(placedCreatures);
+  }
+
+  /**
    * Plays one round: any arrival due this round is queued, every creature steps and then acts, the
    * dead are removed, and the round's newcomers join. Returns the creatures alive at the end of the
    * round, in the order they joined, as a read-only view the next round changes.

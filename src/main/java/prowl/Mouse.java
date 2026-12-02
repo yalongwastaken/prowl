@@ -9,7 +9,7 @@ import java.util.Random;
  */
 final class Mouse extends Creature {
 
-  private static final int CELLS_PER_STEP = 1;
+  static final int CELLS_PER_STEP = 1;
   private static final int LIFESPAN_ROUNDS = 22;
   private static final int ROUNDS_BEFORE_BIRTH = 20;
   private static final int TURN_ODDS_FAVORABLE = 2;
