@@ -69,7 +69,8 @@ public final class Simulator {
     City simulatedCity =
         new City(
             runSettings.startingMice(), runSettings.startingCats(), new Random(runSettings.seed()));
-    for (int roundNumber = 1; roundNumber <= runSettings.roundsToPlay(); roundNumber++) {
+    for (int playedRounds = 0; playedRounds < runSettings.roundsToPlay(); playedRounds++) {
+      int roundNumber = playedRounds + 1;
       for (Creature survivingCreature : simulatedCity.playRound()) {
         OutputLine creatureLine =
             new OutputLine.CreatureLine(
