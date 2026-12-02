@@ -8,8 +8,8 @@ import java.util.Random;
  * decided by its seed, which defaults to {@link #DEFAULT_SEED}, so the same arguments always print
  * the same run. It stops quietly when whatever reads its output closes it, as {@code head} does,
  * like other Unix tools. {@code --help} prints {@link #HELP_TEXT} to standard output. An argument
- * that is missing, extra, or not a whole number, or a negative count, prints the problem and the
- * usage to standard error and exits with {@link #USAGE_ERROR_STATUS}.
+ * that is missing, extra, or not a whole number in its range prints the problem, naming the range,
+ * and the usage to standard error and exits with {@link #USAGE_ERROR_STATUS}.
  */
 public final class Simulator {
 
@@ -105,15 +105,16 @@ public final class Simulator {
     }
 
     private static int parseCount(String countText, String countName) {
+      String rangeErrorPrefix =
+          countName + " must be a whole number from 0 to " + Integer.MAX_VALUE + ", not ";
       int parsedCount;
       try {
         parsedCount = Integer.parseInt(countText);
-      } catch (NumberFormatException notANumber) {
-        throw new IllegalArgumentException(
-            countName + " must be a whole number, not \"" + countText + "\"", notANumber);
+      } catch (NumberFormatException notACount) {
+        throw new IllegalArgumentException(rangeErrorPrefix + "\"" + countText + "\"", notACount);
       }
       if (parsedCount < 0) {
-        throw new IllegalArgumentException(countName + " must be 0 or more, not " + parsedCount);
+        throw new IllegalArgumentException(rangeErrorPrefix + parsedCount);
       }
       return parsedCount;
     }
@@ -123,7 +124,10 @@ public final class Simulator {
         return Long.parseLong(seedText);
       } catch (NumberFormatException notANumber) {
         throw new IllegalArgumentException(
-            "SEED must be a whole number, not \"" + seedText + "\"", notANumber);
+            String.format(
+                "SEED must be a whole number from %d to %d, not \"%s\"",
+                Long.MIN_VALUE, Long.MAX_VALUE, seedText),
+            notANumber);
       }
     }
   }
