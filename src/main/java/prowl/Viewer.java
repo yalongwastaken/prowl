@@ -1,7 +1,9 @@
 package prowl;
 
+import java.awt.AWTError;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.HeadlessException;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -22,13 +24,15 @@ import javax.swing.SwingUtilities;
  * color {@link #chooseCreatureColor} gives its kind. The window opens with the first round and
  * keeps the last one on screen once the input ends; closing it exits. {@code --help} prints the
  * usage to standard output. Any other argument, or a line the simulator does not print, is named on
- * standard error and exits with {@link #USAGE_ERROR_STATUS}.
+ * standard error and exits with {@link #USAGE_ERROR_STATUS}; a round arriving where there is no
+ * display to draw on exits with {@link #NO_DISPLAY_STATUS}.
  */
 public final class Viewer {
 
   private static final int CELL_SIZE_PIXELS = 10;
   private static final long MILLISECONDS_PER_ROUND = 50;
   private static final int USAGE_ERROR_STATUS = 2;
+  private static final int NO_DISPLAY_STATUS = 3;
   private static final String HELP_OPTION = "--help";
   private static final String USAGE_LINE = "Usage: java -cp target/classes prowl.Viewer";
 
@@ -91,11 +95,17 @@ public final class Viewer {
         until it is closed.
 
         Exit status: 0 on success, %d for an argument other than --help or for a
-        line prowl.Simulator does not print.
+        line prowl.Simulator does not print, %d when there is no display to draw on.
 
         Example: java -cp target/classes prowl.Simulator 10 3 500 | java -cp target/classes prowl.Viewer
         """
-            .formatted(MILLISECONDS_PER_ROUND, colorLegend, USAGE_ERROR_STATUS);
+            .formatted(MILLISECONDS_PER_ROUND, colorLegend, USAGE_ERROR_STATUS, NO_DISPLAY_STATUS);
+  }
+
+  private static void exitWithNoDisplay(String problemDescription) {
+    System.err.println(
+        "error: " + problemDescription + "; run the viewer where a screen is available");
+    System.exit(NO_DISPLAY_STATUS);
   }
 
   private static void exitWithUsageError(String problemDescription) {
@@ -148,17 +158,33 @@ public final class Viewer {
     private JLabel canvasLabel;
     private JFrame window;
 
+    /**
+     * Shows {@code roundCreatures} as round {@code roundNumber}, opening the window for the first.
+     * Exits with {@link #NO_DISPLAY_STATUS} when the window cannot open: Swing refuses one when
+     * there is no display at all, and AWT fails to start when the display named cannot be reached.
+     */
     void showRound(int roundNumber, List<OutputLine.CreatureLine> roundCreatures)
         throws InterruptedException, InvocationTargetException {
-      SwingUtilities.invokeAndWait(
-          () -> {
-            paintRound(canvas, roundCreatures);
-            if (window == null) {
-              openWindow();
-            }
-            window.setTitle("prowl, round " + roundNumber);
-            canvasLabel.repaint();
-          });
+      try {
+        SwingUtilities.invokeAndWait(() -> paintAndShowRound(roundNumber, roundCreatures));
+      } catch (AWTError unreachableDisplay) {
+        exitWithNoDisplay(
+            "the display cannot be reached (" + unreachableDisplay.getMessage() + ")");
+      } catch (InvocationTargetException failureOnEventThread) {
+        if (!(failureOnEventThread.getCause() instanceof HeadlessException)) {
+          throw failureOnEventThread;
+        }
+        exitWithNoDisplay("there is no display to draw on");
+      }
+    }
+
+    private void paintAndShowRound(int roundNumber, List<OutputLine.CreatureLine> roundCreatures) {
+      paintRound(canvas, roundCreatures);
+      if (window == null) {
+        openWindow();
+      }
+      window.setTitle("prowl, round " + roundNumber);
+      canvasLabel.repaint();
     }
 
     private void openWindow() {
