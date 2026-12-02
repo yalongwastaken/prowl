@@ -1,5 +1,6 @@
 package prowl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -34,5 +35,35 @@ class RulesTest {
 
     long survivingMice = survivors.stream().filter(Mouse.class::isInstance).count();
     assertTrue(survivingMice == 2, survivingMice + " of the 2 mice survived the starving cat");
+  }
+
+  @Test
+  void twoCatsLandingOnTwoMiceEatBoth() {
+    // the mice step one cell west and the cats two, so all four meet on one cell
+    Mouse firstMouse = new Mouse(new GridPoint(40, 40), neverTurningRandom);
+    Mouse secondMouse = new Mouse(new GridPoint(40, 40), neverTurningRandom);
+    Cat firstCat = new Cat(new GridPoint(41, 40), neverTurningRandom);
+    Cat secondCat = new Cat(new GridPoint(41, 40), neverTurningRandom);
+    City city = new City(List.of(firstMouse, secondMouse, firstCat, secondCat), neverTurningRandom);
+
+    List<Creature> survivors = city.playRound();
+
+    assertTrue(survivors.stream().noneMatch(Mouse.class::isInstance));
+  }
+
+  @Test
+  void catIsNoLongerShownChasingTheMouseItAte() {
+    // the cat closes one cell a round on the mouse ahead of it, so it chases in the first round
+    // and eats in the second
+    Mouse onlyMouse = new Mouse(new GridPoint(40, 40), neverTurningRandom);
+    Cat hungryCat = new Cat(new GridPoint(42, 40), neverTurningRandom);
+    City city = new City(List.of(onlyMouse, hungryCat), neverTurningRandom);
+
+    city.playRound();
+    assertEquals(CreatureKind.CHASING_CAT, hungryCat.getDisplayKind());
+    city.playRound();
+
+    assertTrue(onlyMouse.isDead());
+    assertEquals(CreatureKind.CAT, hungryCat.getDisplayKind());
   }
 }
