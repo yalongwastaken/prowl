@@ -48,9 +48,10 @@ final class City {
   }
 
   /**
-   * Plays one round: any arrival due this round is queued, every creature steps and then acts, the
-   * dead are removed, and the round's newcomers join. Returns the creatures alive at the end of the
-   * round, in the order they joined, as a read-only view the next round changes.
+   * Plays one round: any arrival due this round is queued, every creature steps, every creature
+   * still alive after the steps acts, the dead are removed, and the round's newcomers join. Returns
+   * the creatures alive at the end of the round, in the order they joined, as a read-only view the
+   * next round changes.
    */
   List<Creature> playRound() {
     roundsPlayed++;
@@ -64,7 +65,9 @@ final class City {
     for (Creature steppingCreature : creatures) {
       steppingCreature.takeStep(seededRandom);
     }
-    for (Creature actingCreature : creatures) {
+    List<Creature> actingCreatures =
+        creatures.stream().filter(steppedCreature -> !steppedCreature.isDead()).toList();
+    for (Creature actingCreature : actingCreatures) {
       actingCreature.takeAction(this);
     }
     creatures.removeIf(Creature::isDead);

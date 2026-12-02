@@ -23,13 +23,14 @@ final class Cat extends Creature {
     super(startingPosition, CELLS_PER_STEP, seededRandom);
   }
 
-  /** Starves the cat if its last meal ran out; a starving cat still takes this last step. */
+  /** Starves the cat if its last meal ran out. */
   @Override
   void takeStep(Random seededRandom) {
     if (roundsUntilStarved == 0) {
       markDead();
+      return;
     }
-    if (!isDead() && rollOdds(seededRandom, TURN_ODDS_FAVORABLE, TURN_ODDS_TOTAL)) {
+    if (rollOdds(seededRandom, TURN_ODDS_FAVORABLE, TURN_ODDS_TOTAL)) {
       turnRandomly(seededRandom);
     }
     moveOneStep();
