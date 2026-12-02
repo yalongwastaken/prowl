@@ -66,4 +66,22 @@ class RulesTest {
     assertTrue(onlyMouse.isDead());
     assertEquals(CreatureKind.CAT, hungryCat.getDisplayKind());
   }
+
+  @Test
+  void catChasesAMouseAcrossTheEdgeTheShortWay() {
+    // the mouse is just past the right edge, a few cells east of the cat the short way round and
+    // most of the grid west of it the long way
+    Mouse edgeMouse = new Mouse(new GridPoint(1, 40), neverTurningRandom);
+    Cat chasingCat = new Cat(new GridPoint(City.WIDTH - 2, 40), neverTurningRandom);
+    City city = new City(List.of(edgeMouse, chasingCat), neverTurningRandom);
+
+    city.playRound();
+    int distanceWhenTheChaseStarts =
+        chasingCat.getPosition().measureDistanceTo(edgeMouse.getPosition());
+    city.playRound();
+    int distanceAfterOneChasingStep =
+        chasingCat.getPosition().measureDistanceTo(edgeMouse.getPosition());
+
+    assertTrue(distanceAfterOneChasingStep < distanceWhenTheChaseStarts);
+  }
 }
