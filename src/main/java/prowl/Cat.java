@@ -3,10 +3,10 @@ package prowl;
 import java.util.Random;
 
 /**
- * A cat. It roams the grid, turning at random now and then. Each round it eats the nearest mouse if
- * that mouse shares its cell, and chases the nearest mouse when it is closer than {@link
- * #CHASE_RANGE_CELLS}. A meal lasts {@link #ROUNDS_A_MEAL_LASTS} rounds, and a cat that goes that
- * long without one starves.
+ * A cat. It roams the grid, turning at random now and then, and sees only living mice. Each round
+ * it eats the nearest one if it shares the cat's cell, which is the cat's whole action that round;
+ * otherwise it chases the nearest one when it is closer than {@link #CHASE_RANGE_CELLS}. A meal
+ * lasts {@link #ROUNDS_A_MEAL_LASTS} rounds, and a cat that goes that long without one starves.
  */
 final class Cat extends Creature {
 
@@ -37,23 +37,23 @@ final class Cat extends Creature {
   }
 
   /**
-   * Eats or chases the nearest mouse. The nearest may already be dead this round, of old age, and
-   * the cat still eats it.
+   * Eats the nearest living mouse if it shares the cat's cell, which is the cat's whole action that
+   * round; otherwise goes hungrier, and chases the nearest living mouse if it is close enough.
    */
   @Override
   void takeAction(City city) {
-    Mouse nearestMouse = city.findNearestMouse(getPosition()).orElse(null);
+    Mouse nearestMouse = city.findNearestLivingMouse(getPosition()).orElse(null);
     if (nearestMouse != null && nearestMouse.getPosition().equals(getPosition())) {
       nearestMouse.markDead();
       roundsUntilStarved = ROUNDS_A_MEAL_LASTS;
-    } else {
-      roundsUntilStarved--;
+      chasing = false;
+      return;
     }
-
+    roundsUntilStarved--;
     chasing =
         nearestMouse != null
             && nearestMouse.getPosition().measureDistanceTo(getPosition()) < CHASE_RANGE_CELLS;
-    if (chasing && !nearestMouse.isDead()) {
+    if (chasing) {
       turnTo(chooseHeadingToward(nearestMouse.getPosition()));
     }
   }

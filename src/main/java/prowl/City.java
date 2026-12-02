@@ -81,14 +81,15 @@ final class City {
   }
 
   /**
-   * Returns the mouse nearest {@code fromPosition}, dead or alive, by wrapped distance; on a tie,
-   * the one that joined first. Empty when the city has no mice.
+   * Returns the living mouse nearest {@code fromPosition}, by wrapped distance; on a tie, the one
+   * that joined first. Empty when no mouse is alive, so a mouse that died this round, of old age or
+   * eaten, is never found again.
    */
-  Optional<Mouse> findNearestMouse(GridPoint fromPosition) {
+  Optional<Mouse> findNearestLivingMouse(GridPoint fromPosition) {
     Mouse nearestMouse = null;
     int nearestDistance = Integer.MAX_VALUE;
     for (Creature candidateCreature : creatures) {
-      if (!(candidateCreature instanceof Mouse candidateMouse)) {
+      if (!(candidateCreature instanceof Mouse candidateMouse) || candidateMouse.isDead()) {
         continue;
       }
       int candidateDistance = fromPosition.measureDistanceTo(candidateMouse.getPosition());
