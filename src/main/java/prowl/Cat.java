@@ -65,16 +65,14 @@ final class Cat extends Creature {
 
   /**
    * Returns the heading that closes the larger of the row and column gaps to {@code
-   * targetPosition}, the column gap on a tie. The gaps are measured across the grid without
-   * wrapping, so a mouse just across an edge is chased the long way round.
+   * targetPosition}, the column gap on a tie, each gap measured the shorter way round the grid.
    */
   private Direction chooseHeadingToward(GridPoint targetPosition) {
-    GridPoint catPosition = getPosition();
-    int columnGap = Math.abs(catPosition.column() - targetPosition.column());
-    int rowGap = Math.abs(catPosition.row() - targetPosition.row());
-    if (rowGap > columnGap) {
-      return targetPosition.row() > catPosition.row() ? Direction.SOUTH : Direction.NORTH;
+    int columnOffset = getPosition().measureColumnOffsetTo(targetPosition);
+    int rowOffset = getPosition().measureRowOffsetTo(targetPosition);
+    if (Math.abs(rowOffset) > Math.abs(columnOffset)) {
+      return rowOffset > 0 ? Direction.SOUTH : Direction.NORTH;
     }
-    return targetPosition.column() < catPosition.column() ? Direction.WEST : Direction.EAST;
+    return columnOffset < 0 ? Direction.WEST : Direction.EAST;
   }
 }

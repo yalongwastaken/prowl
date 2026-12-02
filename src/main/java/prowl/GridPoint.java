@@ -32,13 +32,33 @@ record GridPoint(int column, int row) {
    * around.
    */
   int measureDistanceTo(GridPoint otherPoint) {
-    return measureWrappedAxisDistance(column, otherPoint.column, City.WIDTH)
-        + measureWrappedAxisDistance(row, otherPoint.row, City.HEIGHT);
+    return Math.abs(measureColumnOffsetTo(otherPoint)) + Math.abs(measureRowOffsetTo(otherPoint));
   }
 
-  private static int measureWrappedAxisDistance(
+  /**
+   * Returns how many columns east of this cell {@code otherPoint} lies, the shorter way around,
+   * negative when it lies west; when both ways are equally short, the way that does not cross the
+   * edge.
+   */
+  int measureColumnOffsetTo(GridPoint otherPoint) {
+    return measureWrappedAxisOffset(column, otherPoint.column, City.WIDTH);
+  }
+
+  /**
+   * Returns how many rows south of this cell {@code otherPoint} lies, the shorter way around,
+   * negative when it lies north; when both ways are equally short, the way that does not cross the
+   * edge.
+   */
+  int measureRowOffsetTo(GridPoint otherPoint) {
+    return measureWrappedAxisOffset(row, otherPoint.row, City.HEIGHT);
+  }
+
+  private static int measureWrappedAxisOffset(
       int fromCoordinate, int toCoordinate, int axisLength) {
-    int directDistance = Math.abs(fromCoordinate - toCoordinate);
-    return Math.min(directDistance, axisLength - directDistance);
+    int directOffset = toCoordinate - fromCoordinate;
+    if (2 * Math.abs(directOffset) <= axisLength) {
+      return directOffset;
+    }
+    return directOffset > 0 ? directOffset - axisLength : directOffset + axisLength;
   }
 }
