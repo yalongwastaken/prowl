@@ -1,138 +1,94 @@
 # Prowl
 
-A grid-based predator/prey simulation written in Java. Cats hunt mice across a city grid, zombie cats roam unpredictably, and the ecosystem evolves over configurable rounds with periodic spawning.
-
-Built as an OOP exercise exploring abstract classes, inheritance, and simulation design.
+A predator/prey simulation in Java. Cats hunt mice across a grid that wraps
+around at its edges, mice breed and die of old age, and new creatures arrive
+over time. One program plays the simulation and prints every round as text; a
+second reads that text from a pipe and draws it live in a window.
 
 > **Status: complete.**
 
 ## How It Works
 
-The simulation runs on a 2D city grid populated with three creature types:
+The city is a grid whose edges wrap around, so a creature that walks off one
+side enters from the other. Every round, each creature first takes a step and
+then acts on where everyone landed:
 
-- **Mice** — move around the grid, reproduce, and try to survive
-- **Cats** — hunt the closest mouse, eat them, and die if they go too long without eating
-- **Zombie Cats** — move erratically and can't be reasoned with
+- **Mice** wander, turning at random now and then. Each gives birth to one mouse
+  partway through its life, and dies of old age.
+- **Cats** move faster and hunt the nearest mouse: they chase it once it is
+  close, eat it when they land on its cell, and starve if they go too long
+  without a meal.
 
-Every N rounds a new mouse spawns. Every M rounds a new cat spawns. The simulation runs until the specified number of rounds is complete.
+New mice and cats also arrive at random cells at regular intervals. One seeded
+random-number generator makes every choice, so the same arguments always replay
+the same run. The numbers behind each rule live with the code that applies them,
+in [`Mouse.java`](src/main/java/prowl/Mouse.java),
+[`Cat.java`](src/main/java/prowl/Cat.java), and
+[`City.java`](src/main/java/prowl/City.java).
+
+At the end of each round the simulator prints one line per creature, such as
+`mouse 62 58` or `chasing-cat 43 27`, and then `round 1`.
+[`OutputLine.java`](src/main/java/prowl/OutputLine.java) defines that format for
+both programs, and the viewer draws each kind of creature in its own color,
+which its `--help` lists.
 
 ## Repository Structure
 
 ```
 prowl/
 ├── src/
-│   ├── main/java/prowl/
-│   │   ├── Simulator.java       — entry point, parses args and runs the loop
-│   │   ├── City.java            — manages the grid, creature lists, and simulation steps
-│   │   ├── Creature.java        — abstract base class for all creatures
-│   │   ├── Cat.java             — hunts the closest mouse
-│   │   ├── Mouse.java           — moves and reproduces
-│   │   ├── GridPoint.java       — represents a position on the grid
-│   │   └── PlotterPoint.java    — maps creature position to a colored visual point
-│   └── test/java/prowl/
-│       └── Tester.java          — unit tests
-├── lib/
-│   ├── Plotter.jar              — visualization tool (reads stdout)
-│   └── junit-platform-console-standalone-1.7.0-M1.jar
-├── work/                        — compiled output
-├── .gitignore
-└── README.md
-```
-
-## Class Structure
-
-```
-Creature (Abstract)
-├── Cat
-└── Mouse
-
-City          — manages the grid, creature lists, and simulation steps
-GridPoint     — represents a position on the grid
-Simulator     — entry point, parses args and runs the loop
-```
-
-## Requirements
-
-Install Java via Homebrew if you don't have it:
-
-```bash
-brew install openjdk
-sudo ln -sfn /opt/homebrew/opt/openjdk/libexec/openjdk.jdk /Library/Java/JavaVirtualMachines/openjdk.jdk
-echo 'export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
-```
-
-Verify:
-
-```bash
-java -version
-javac -version
+│   ├── main/java/prowl/   # the simulation, the simulator, and the viewer
+│   └── test/java/prowl/   # tests of what each program prints and exits with
+├── .github/workflows/     # CI: mvn verify on the oldest supported JDK
+└── pom.xml
 ```
 
 ## Building and Running
 
-### Compile
+### Requirements
 
-From the repo root:
+- JDK 17 or newer, and a display for the viewer
+- Maven 3.9 or newer
 
-```bash
-javac -cp lib/junit-platform-console-standalone-1.7.0-M1.jar -d work src/main/java/prowl/*.java src/test/java/prowl/Tester.java
+### Build
+
+```sh
+mvn package
 ```
 
-### Run Without Visualization
+This builds prowl and runs its tests. `mvn verify` also checks the formatting,
+and `mvn spotless:apply` fixes it.
 
-```bash
-java -cp work prowl.Simulator <numMice> <numCats> <numZombieCats> <rounds> [randSeed] [--DEBUG]
+### Run
+
+```sh
+java -cp target/classes prowl.Simulator MICE CATS ROUNDS [SEED]
 ```
 
-### Run With Visualization
+| Argument | Meaning                                                           |
+| -------- | ----------------------------------------------------------------- |
+| `MICE`   | How many mice the city starts with                                |
+| `CATS`   | How many cats the city starts with                                |
+| `ROUNDS` | How many rounds to play                                           |
+| `SEED`   | Optional. Decides the run; without it, a fixed default seed does. |
 
-Pipe output into the Plotter:
+Pipe the simulator into the viewer to watch a run:
 
-```bash
-java -cp work prowl.Simulator <numMice> <numCats> <numZombieCats> <rounds> | java -jar lib/Plotter.jar
+```sh
+java -cp target/classes prowl.Simulator 10 3 500 | java -cp target/classes prowl.Viewer
 ```
 
-### Run Tests
-
-```bash
-java -cp work:lib/junit-platform-console-standalone-1.7.0-M1.jar org.junit.runner.JUnitCore Tester
-```
-
-### Arguments
-
-| Argument | Description |
-|---|---|
-| `numMice` | Number of mice to start with |
-| `numCats` | Number of cats to start with |
-| `numZombieCats` | Number of zombie cats to start with |
-| `rounds` | Number of simulation rounds to run |
-| `randSeed` | Optional. Random seed for reproducibility (default: 100) |
-| `--DEBUG` | Optional. Pauses between rounds, waiting for input to continue |
-
-### Examples
-
-```bash
-# 10 mice, 3 cats, 2 zombie cats, 500 rounds with visualization
-java -cp work prowl.Simulator 10 3 2 500 | java -jar lib/Plotter.jar
-
-# Reproducible run with seed
-java -cp work prowl.Simulator 10 3 2 500 42 | java -jar lib/Plotter.jar
-
-# Step through round by round
-java -cp work prowl.Simulator 10 3 2 500 42 --DEBUG
-```
-
-## Notes
-
-- A new mouse spawns every 100 rounds
-- A new cat spawns every 25 rounds
-- Zombie cats are implemented but currently disabled in `City.java`
-- Compiled `.class` files go into `work/` and are excluded from the repo via `.gitignore`
-- Tests 1–5 check OOP structure via file scanning; tests 6–10 validate simulation output against expected values
+The viewer plays the rounds as they arrive, keeps the last one on screen, and
+exits when its window closes. Both programs explain their arguments, defaults,
+and exit statuses with `--help`.
 
 ## Author
 
 **Anthony Yalong**
+
 - Email: yalong.anthony123@gmail.com
 - GitHub: [@yalongwastaken](https://github.com/yalongwastaken)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

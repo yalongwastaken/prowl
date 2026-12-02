@@ -1,117 +1,106 @@
-/**
- * @file City.java
- * @brief City grid manager for Prowl simulation.
- *        Maintains the creature list, handles spawning, and steps
- *        the simulation forward one round at a time.
- *
- * Grid reference:
- *
- *        (x)
- *         0 1 2 3 4 5 ... WIDTH
- *        .----------------...
- *   (y) 0|           ,--y
- *       1|      * (3,1)
- *       2|         ^
- *       3|         '-x
- *       .|
- *    HEIGHT:
- */
 package prowl;
 
-import java.util.LinkedList;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Queue;
+import java.util.Optional;
 import java.util.Random;
 
-public class City {
+/**
+ * The grid the creatures live on and the rounds they live through. A new mouse arrives every {@link
+ * #ROUNDS_BETWEEN_MOUSE_ARRIVALS} rounds and a new cat every {@link #ROUNDS_BETWEEN_CAT_ARRIVALS},
+ * each at a random cell. A new creature, arrival or birth, joins at the end of the round it appears
+ * in, after the dead are removed, so it first moves the round after.
+ *
+ * <p>Every random choice in the simulation draws from the one {@link Random} the city is given, in
+ * the order the creatures joined, so a seed decides a whole run.
+ */
+final class City {
 
-    // grid dimensions (must match Plotter window size)
-    public static final int WIDTH  = 80;
-    public static final int HEIGHT = 80;
+  static final int WIDTH = 80;
+  static final int HEIGHT = 80;
+  private static final int ROUNDS_BETWEEN_MOUSE_ARRIVALS = 100;
+  private static final int ROUNDS_BETWEEN_CAT_ARRIVALS = 25;
 
-    // simulation data structures
-    public List<Creature>  creatures;
-    public Queue<Creature> creaturesToAdd;
+  private final Random seededRandom;
+  private final List<Creature> creatures = new ArrayList<>();
+  private final List<Creature> newcomers = new ArrayList<>();
+  private int roundsPlayed;
 
-    // random instance
-    private Random rand;
+  /** Places {@code startingMice} mice and then {@code startingCats} cats at random cells. */
+  City(int startingMice, int startingCats, Random seededRandom) {
+    this.seededRandom = seededRandom;
+    for (int placedMice = 0; placedMice < startingMice; placedMice++) {
+      queueToJoin(new Mouse(pickRandomCell(), seededRandom));
+    }
+    for (int placedCats = 0; placedCats < startingCats; placedCats++) {
+      queueToJoin(new Cat(pickRandomCell(), seededRandom));
+    }
+    admitNewcomers();
+  }
 
-    // constructor
-    public City(Random rand, int numMice, int numCats, int numZombieCats) {
-        this.rand           = rand;
-        this.creatures      = new LinkedList<>();
-        this.creaturesToAdd = new LinkedList<>();
-
-        // populate initial creatures
-        for (int i = 0; i < numMice; i++) addMouse();
-        for (int i = 0; i < numCats;  i++) addCat();
-        // for (int i = 0; i < numZombieCats; i++) addZombieCat();
-
-        addNewCreatures();
+  /**
+   * Plays one round: any arrival due this round is queued, every creature steps and then acts, the
+   * dead are removed, and the round's newcomers join. Returns the creatures alive at the end of the
+   * round, in the order they joined, as a read-only view the next round changes.
+   */
+  List<Creature> playRound() {
+    roundsPlayed++;
+    if (roundsPlayed % ROUNDS_BETWEEN_MOUSE_ARRIVALS == 0) {
+      queueToJoin(new Mouse(pickRandomCell(), seededRandom));
+    }
+    if (roundsPlayed % ROUNDS_BETWEEN_CAT_ARRIVALS == 0) {
+      queueToJoin(new Cat(pickRandomCell(), seededRandom));
     }
 
-    // returns the current number of creatures in the simulation
-    public int numCreatures() {
-        return creatures.size();
+    for (Creature steppingCreature : creatures) {
+      steppingCreature.takeStep(seededRandom);
     }
-
-    // queues a new mouse at a random position
-    public void addMouse() {
-        creaturesToAdd.add(new Mouse(rand.nextInt(HEIGHT), rand.nextInt(WIDTH), this, rand));
+    for (Creature actingCreature : creatures) {
+      actingCreature.takeAction(this);
     }
+    creatures.removeIf(Creature::isDead);
+    admitNewcomers();
+    return Collections.unmodifiableList(creatures);
+  }
 
-    // queues a new cat at a random position
-    public void addCat() {
-        creaturesToAdd.add(new Cat(rand.nextInt(HEIGHT), rand.nextInt(WIDTH), this, rand));
+  /** Queues a newborn mouse in {@code birthCell} to join at the end of the current round. */
+  void queueMouseBirth(GridPoint birthCell) {
+    queueToJoin(new Mouse(birthCell, seededRandom));
+  }
+
+  /**
+   * Returns the mouse nearest {@code fromPosition}, dead or alive, by wrapped distance; on a tie,
+   * the one that joined first. Empty when the city has no mice.
+   */
+  Optional<Mouse> findNearestMouse(GridPoint fromPosition) {
+    Mouse nearestMouse = null;
+    int nearestDistance = Integer.MAX_VALUE;
+    for (Creature candidateCreature : creatures) {
+      if (!(candidateCreature instanceof Mouse candidateMouse)) {
+        continue;
+      }
+      int candidateDistance = fromPosition.measureDistanceTo(candidateMouse.getPosition());
+      if (candidateDistance < nearestDistance) {
+        nearestMouse = candidateMouse;
+        nearestDistance = candidateDistance;
+      }
     }
+    return Optional.ofNullable(nearestMouse);
+  }
 
-    /*
-    public void addZombieCat() {
-        creaturesToAdd.add(new ZombieCat(rand.nextInt(HEIGHT), rand.nextInt(WIDTH), this, rand));
-    }
-    */
+  private void queueToJoin(Creature joiningCreature) {
+    newcomers.add(joiningCreature);
+  }
 
-    // flushes the spawn queue into the active creature list
-    public void addNewCreatures() {
-        while (!creaturesToAdd.isEmpty()) {
-            creatures.add(creaturesToAdd.remove());
-        }
-    }
+  private GridPoint pickRandomCell() {
+    int randomColumn = seededRandom.nextInt(WIDTH);
+    int randomRow = seededRandom.nextInt(HEIGHT);
+    return new GridPoint(randomColumn, randomRow);
+  }
 
-    public List<Creature> getCreatures() {
-        return creatures;
-    }
-
-    // advances the simulation by one round:
-    // step all creatures → take actions → remove dead → spawn queued → print state
-    public void simulate() {
-        // move all creatures forward one step
-        for (Creature c : creatures) {
-            c.step();
-        }
-
-        // each creature takes an action based on new positions
-        for (Creature c : creatures) {
-            c.takeAction();
-        }
-
-        // collect dead creatures
-        LinkedList<Creature> deadCreatures = new LinkedList<>();
-        for (Creature c : creatures) {
-            if (c.isDead()) deadCreatures.add(c);
-        }
-
-        // remove dead creatures
-        for (Creature c : deadCreatures) {
-            creatures.remove(c);
-        }
-
-        // flush spawn queue
-        addNewCreatures();
-
-        // print current state for Plotter
-        for (Creature c : creatures) {
-            System.out.println(c);
-        }
-    }
+  private void admitNewcomers() {
+    creatures.addAll(newcomers);
+    newcomers.clear();
+  }
 }

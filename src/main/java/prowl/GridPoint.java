@@ -1,65 +1,44 @@
-/**
- * @file GridPoint.java
- * @brief Represents a position on the simulation grid.
- *        Supports copy construction, equality, hashing, and
- *        wrap-aware Manhattan distance calculation.
- *
- * Note: equals() and hashCode() must not be modified —
- *       they are required for use as HashMap keys.
- */
 package prowl;
 
-public class GridPoint {
+/**
+ * A cell of the city's grid, which wraps around at its edges: moving off one side enters from the
+ * opposite side, and distances are measured the shorter way around.
+ *
+ * @param column counted from 0 at the left edge, below {@link City#WIDTH}
+ * @param row counted from 0 at the top edge, below {@link City#HEIGHT}
+ * @throws IllegalArgumentException when the cell is off the grid
+ */
+record GridPoint(int column, int row) {
 
-    // publicly accessible grid coordinates
-    public int x, y;
-
-    // constructor
-    public GridPoint(int x, int y) {
-        this.x = x;
-        this.y = y;
+  GridPoint {
+    if (column < 0 || column >= City.WIDTH || row < 0 || row >= City.HEIGHT) {
+      throw new IllegalArgumentException(
+          String.format("(%d, %d) is off the %d by %d grid", column, row, City.WIDTH, City.HEIGHT));
     }
+  }
 
-    // copy constructor
-    public GridPoint(GridPoint other) {
-        this.x = other.x;
-        this.y = other.y;
-    }
+  /**
+   * Returns the cell reached by moving {@code columnOffset} right and {@code rowOffset} down,
+   * wrapping.
+   */
+  GridPoint moveBy(int columnOffset, int rowOffset) {
+    return new GridPoint(
+        Math.floorMod(column + columnOffset, City.WIDTH),
+        Math.floorMod(row + rowOffset, City.HEIGHT));
+  }
 
-    // --- equality and hashing (do not modify) ---
+  /**
+   * Returns the Manhattan distance to {@code otherPoint}, each axis measured the shorter way
+   * around.
+   */
+  int measureDistanceTo(GridPoint otherPoint) {
+    return measureWrappedAxisDistance(column, otherPoint.column, City.WIDTH)
+        + measureWrappedAxisDistance(row, otherPoint.row, City.HEIGHT);
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof GridPoint)) return false;
-        GridPoint other = (GridPoint) o;
-        return this.x == other.x && this.y == other.y;
-    }
-
-    @Override
-    public int hashCode() {
-        return this.x * 31 + this.y;
-    }
-
-    // --- distance ---
-
-    // returns the shorter of the direct or wraparound distance along one axis
-    private int minDist(int a, int b, int n) {
-        return Math.min(
-            Math.abs(a - b),
-            Math.min(a, b) - Math.max(a, b) + n
-        );
-    }
-
-    // returns wrap-aware Manhattan distance to another GridPoint
-    public int dist(GridPoint other) {
-        return minDist(x, other.x, City.WIDTH) + minDist(y, other.y, City.HEIGHT);
-    }
-
-    // --- display ---
-
-    @Override
-    public String toString() {
-        return "(" + this.y + "," + this.x + ")";
-    }
+  private static int measureWrappedAxisDistance(
+      int fromCoordinate, int toCoordinate, int axisLength) {
+    int directDistance = Math.abs(fromCoordinate - toCoordinate);
+    return Math.min(directDistance, axisLength - directDistance);
+  }
 }
