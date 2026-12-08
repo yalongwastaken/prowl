@@ -39,6 +39,15 @@ class ViewerTest {
     assertTrue(viewerRun.standardError().contains("\"run.txt\""));
   }
 
+  @Test
+  void roundWithNoDisplayToDrawOnIsNamedAndExitsThree() throws Exception {
+    ProgramRun viewerRun = runViewer("mouse 3 4\nround 1\n");
+
+    assertEquals(3, viewerRun.exitStatus());
+    assertEquals("", viewerRun.standardOutput());
+    assertTrue(viewerRun.standardError().contains("no display"));
+  }
+
   private ProgramRun runViewer(String standardInput, String... arguments) throws Exception {
     return ProgramRun.runProgram(workDirectory, Viewer.class, standardInput, arguments);
   }

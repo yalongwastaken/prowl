@@ -4,9 +4,10 @@ import java.util.Random;
 
 /**
  * A creature living in the city. Each round the city calls {@link #takeStep} on every creature and
- * then {@link #takeAction} on every creature, so each action sees where everyone moved, and then
- * removes the dead. A creature that dies partway through a round still receives the rest of that
- * round's calls.
+ * then {@link #takeAction} on every creature still alive, so each action sees where everyone moved,
+ * and then removes the dead. A creature that dies in its step, of old age or hunger, takes no
+ * action that round; one eaten during the actions still takes its own, so what it does that round
+ * does not depend on whether it acts before or after the cat that eats it.
  */
 abstract sealed class Creature permits Mouse, Cat {
 

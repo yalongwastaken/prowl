@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,12 +88,13 @@ class SimulatorTest {
   }
 
   @Test
-  void closedOutputEndsTheRunInsteadOfPlayingItOut() throws Exception {
+  void closedOutputEndsTheRunQuietlyInsteadOfPlayingItOut() throws Exception {
     List<String> simulatorCommand =
         ProgramRun.buildJavaCommand(
             Simulator.class, "10", "3", String.valueOf(ROUNDS_TOO_MANY_TO_PLAY_OUT));
+    Path errorFile = workDirectory.resolve("error.txt");
     Process simulatorProcess =
-        new ProcessBuilder(simulatorCommand).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        new ProcessBuilder(simulatorCommand).redirectError(errorFile.toFile()).start();
     try (BufferedReader simulatorOutput = simulatorProcess.inputReader()) {
       simulatorOutput.readLine();
     }
@@ -100,6 +102,8 @@ class SimulatorTest {
     boolean exitedInTime = simulatorProcess.waitFor(CLOSED_OUTPUT_EXIT_SECONDS, TimeUnit.SECONDS);
     simulatorProcess.destroyForcibly();
     assertTrue(exitedInTime, "the simulator kept playing after its output was closed");
+    assertEquals(0, simulatorProcess.exitValue());
+    assertEquals("", Files.readString(errorFile));
   }
 
   private ProgramRun runSimulator(String... arguments) throws Exception {
